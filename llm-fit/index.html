@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>LLM Fit — VRAM &amp; RAM Allocation Calculator</title>
+        <link rel="stylesheet" href="../style.css" />
+        <link rel="stylesheet" href="index.css" />
+    </head>
+    <body>
+        <div class="container">
+            <a href="../index.html" class="back-link">← Back to WebTools</a>
+            <h1>LLM Fit</h1>
+            <p class="subtitle">
+                Check if a Dense or MoE model fits your allocated memory, or
+                find parameter sizes that match your budget.
+            </p>
+
+            <!-- SHARED MEMORY ALLOCATION BUDGET -->
+            <div class="card hw-card">
+                <h2 class="section-title">Memory Allocation &amp; Context</h2>
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label for="vramInput">VRAM to Allocate (GB)</label>
+                        <input
+                            type="number"
+                            id="vramInput"
+                            value="5.2"
+                            step="0.1"
+                            min="0"
+                            max="512"
+                            inputmode="decimal"
+                        />
+                        <span class="field-hint">Usable GPU VRAM budget</span>
+                    </div>
+                    <div class="field-group" id="ramFieldGroup">
+                        <label for="ramInput"
+                            >System RAM to Allocate (GB)</label
+                        >
+                        <input
+                            type="number"
+                            id="ramInput"
+                            value="8.0"
+                            step="0.5"
+                            min="0"
+                            max="1024"
+                            inputmode="decimal"
+                        />
+                        <span class="field-hint" id="ramFieldHint"
+                            >Used for MoE expert offload</span
+                        >
+                    </div>
+                    <div class="field-group">
+                        <label for="contextSelect">Context Size (-c)</label>
+                        <select id="contextSelect">
+                            <option value="2048">2048 (2K)</option>
+                            <option value="4096">4096 (4K)</option>
+                            <option value="8192" selected>8192 (8K)</option>
+                            <option value="16384">16384 (16K)</option>
+                            <option value="32768">32768 (32K)</option>
+                            <option value="65536">65536 (64K)</option>
+                            <option value="131072">131072 (128K)</option>
+                            <option value="262144">262144 (256K)</option>
+                            <option value="524288">524288 (512K)</option>
+                            <option value="1048576">1048576 (1M)</option>
+                        </select>
+                        <span class="field-hint">Prompt + output window</span>
+                    </div>
+                    <div class="field-group">
+                        <label for="kvCacheSelect">KV Cache Quant</label>
+                        <select id="kvCacheSelect">
+                            <option value="1.0">FP16 (Default)</option>
+                            <option value="0.53" selected>
+                                Q8_0 (Recommended)
+                            </option>
+                            <option value="0.28">Q4_0 (Compact)</option>
+                        </select>
+                        <span class="field-hint">Context cache precision</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW SWITCHER TABS -->
+            <div class="view-switcher" role="tablist">
+                <button
+                    type="button"
+                    class="tab-btn active"
+                    id="tabCheckBtn"
+                    role="tab"
+                    aria-selected="true"
+                >
+                    Check Model Fit
+                </button>
+                <button
+                    type="button"
+                    class="tab-btn"
+                    id="tabRecommendBtn"
+                    role="tab"
+                    aria-selected="false"
+                >
+                    What Fits My Budget?
+                </button>
+            </div>
+
+            <!-- TAB 1: CHECK MODEL FIT -->
+            <div id="viewCheck" class="split-layout">
+                <!-- LEFT: MODEL CONFIG -->
+                <div class="card">
+                    <h2 class="section-title">
+                        1. Architecture &amp; Parameters
+                    </h2>
+                    <div class="mini-switch" style="margin-bottom: 14px">
+                        <button type="button" class="active" id="archMoeBtn">
+                            MoE (Hybrid VRAM + RAM)
+                        </button>
+                        <button type="button" id="archDenseBtn">
+                            Dense (VRAM Only)
+                        </button>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label for="totalParams">Total Params (B)</label>
+                            <input
+                                type="number"
+                                id="totalParams"
+                                value="15"
+                                step="0.5"
+                                min="0.5"
+                                max="3000"
+                                inputmode="decimal"
+                            />
+                        </div>
+                        <div class="field-group" id="activeParamsGroup">
+                            <label for="activeParams"
+                                >Active Params (A - B)</label
+                            >
+                            <input
+                                type="number"
+                                id="activeParams"
+                                value="2.5"
+                                step="0.1"
+                                min="0.5"
+                                max="500"
+                                inputmode="decimal"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="arch-note" id="archInfoNote">
+                        MoE models keep attention, router, and shared layers in
+                        VRAM while offloading inactive experts to allocated
+                        System RAM.
+                    </div>
+
+                    <div class="pill-row" id="presetPills">
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="moe"
+                            data-total="15"
+                            data-active="2.5"
+                        >
+                            15B-A2.5B
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="moe"
+                            data-total="16"
+                            data-active="2.4"
+                        >
+                            16B-A2.4B
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="moe"
+                            data-total="30"
+                            data-active="3"
+                        >
+                            30B-A3B
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="moe"
+                            data-total="47"
+                            data-active="13"
+                        >
+                            8x7B (47B-A13B)
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="moe"
+                            data-total="80"
+                            data-active="3"
+                        >
+                            80B-A3B
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="moe"
+                            data-total="120"
+                            data-active="5.1"
+                        >
+                            120B-A5.1B
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="dense"
+                            data-total="4"
+                            data-active="4"
+                        >
+                            4B Dense
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="dense"
+                            data-total="8"
+                            data-active="8"
+                        >
+                            8B Dense
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="dense"
+                            data-total="9"
+                            data-active="9"
+                        >
+                            9B Dense
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-arch="dense"
+                            data-total="14"
+                            data-active="14"
+                        >
+                            14B Dense
+                        </button>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <h2 class="section-title">2. Quantization Selection</h2>
+                    <div class="mini-switch">
+                        <button type="button" class="active" id="modeAutoBtn">
+                            Auto Best Fit
+                        </button>
+                        <button type="button" id="modeManualBtn">
+                            Manual Pick
+                        </button>
+                    </div>
+
+                    <div
+                        id="manualQuantBox"
+                        class="hidden"
+                        style="margin-top: 14px"
+                    >
+                        <div class="form-grid-3">
+                            <div class="field-group">
+                                <label for="bitSelect">Bits</label>
+                                <select id="bitSelect">
+                                    <option value="2">2-Bit</option>
+                                    <option value="3">3-Bit</option>
+                                    <option value="4" selected>4-Bit</option>
+                                    <option value="5">5-Bit</option>
+                                    <option value="6">6-Bit</option>
+                                    <option value="7">7-Bit</option>
+                                    <option value="8">8-Bit</option>
+                                </select>
+                            </div>
+                            <div class="field-group">
+                                <label for="familySelect">Family</label>
+                                <select id="familySelect">
+                                    <option value="UD-IQ">
+                                        UD-IQ (Dynamic)
+                                    </option>
+                                    <option value="IQ">IQ (I-Matrix)</option>
+                                    <option value="Q" selected>
+                                        Standard Q
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="field-group">
+                                <label for="variantSelect">Variant</label>
+                                <select id="variantSelect"></select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT: FIT RESULTS -->
+                <div class="card">
+                    <div class="flex-between">
+                        <h2 class="section-title" style="margin: 0">
+                            Memory Breakdown
+                        </h2>
+                        <span id="statusBadge" class="badge badge-ok"
+                            >Fits Cleanly</span
+                        >
+                    </div>
+
+                    <div class="highlight-box">
+                        <div class="flex-between">
+                            <div>
+                                <span
+                                    style="
+                                        font-size: 0.8rem;
+                                        color: var(--text-muted);
+                                    "
+                                    id="quantModeLabel"
+                                    >Recommended Quantization</span
+                                >
+                                <div class="big-value" id="selectedQuantTitle">
+                                    Q5_K_M (5-Bit)
+                                </div>
+                            </div>
+                            <div style="text-align: right">
+                                <span
+                                    style="
+                                        font-size: 0.8rem;
+                                        color: var(--text-muted);
+                                    "
+                                    >Model Weights</span
+                                >
+                                <div class="big-value" id="modelWeightSize">
+                                    10.42 GB
+                                </div>
+                            </div>
+                        </div>
+                        <p
+                            style="
+                                font-size: 0.84rem;
+                                color: var(--text-muted);
+                                margin: 10px 0 0 0;
+                            "
+                            id="quantDescription"
+                        ></p>
+                    </div>
+
+                    <div class="flex-between" style="font-size: 0.84rem">
+                        <span id="budgetLabelText"
+                            >Allocated Budget:
+                            <strong id="totalBudgetText">13.20 GB</strong></span
+                        >
+                        <span
+                            >Required:
+                            <strong id="totalRequiredText"
+                                >11.10 GB</strong
+                            ></span
+                        >
+                    </div>
+                    <div class="bar-track">
+                        <div class="bar-kv" id="barKv" style="width: 5%"></div>
+                        <div
+                            class="bar-vram"
+                            id="barVram"
+                            style="width: 35%"
+                        ></div>
+                        <div
+                            class="bar-ram"
+                            id="barRam"
+                            style="width: 45%"
+                        ></div>
+                        <div
+                            class="bar-overflow"
+                            id="barOverflow"
+                            style="width: 0%"
+                        ></div>
+                    </div>
+
+                    <div class="legend-row">
+                        <span
+                            ><i class="dot" style="background: #e5a50a"></i>KV +
+                            Runtime: <strong id="kvVal">0.45 GB</strong></span
+                        >
+                        <span
+                            ><i class="dot" style="background: #2ec27e"></i>VRAM
+                            Weights:
+                            <strong id="vramUsedVal">4.75 GB</strong></span
+                        >
+                        <span id="ramLegendItem"
+                            ><i class="dot" style="background: #3584e4"></i
+                            >System RAM:
+                            <strong id="ramUsedVal">5.67 GB</strong></span
+                        >
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <div class="metrics-grid">
+                        <div class="metric-item">
+                            <span>Weight Placement</span>
+                            <strong id="vramPercentText"
+                                >45.6% VRAM / 54.4% RAM</strong
+                            >
+                        </div>
+                        <div class="metric-item">
+                            <span>Estimated Speed</span>
+                            <strong id="speedEstText">~22 - 28 tok/s</strong>
+                        </div>
+                        <div class="metric-item">
+                            <span id="metricThreeLabel">RAM Read / Token</span>
+                            <strong id="ramReadPerToken"
+                                >0.85 GB / token</strong
+                            >
+                        </div>
+                        <div class="metric-item">
+                            <span id="metricFourLabel"
+                                >Unallocated RAM Left</span
+                            >
+                            <strong id="ramFreeText">2.33 GB</strong>
+                        </div>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <span
+                        style="
+                            font-size: 0.8rem;
+                            color: var(--text-muted);
+                            font-weight: 600;
+                        "
+                        >Suggested llama.cpp Command</span
+                    >
+                    <div class="cmd-wrapper">
+                        <code class="cmd-box" id="cliCommand"></code>
+                        <button type="button" class="copy-btn" id="copyCmdBtn">
+                            Copy
+                        </button>
+                    </div>
+
+                    <div style="margin-top: 16px">
+                        <details>
+                            <summary>
+                                Compare All Quantization Formats (2–8 Bit)
+                            </summary>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Format</th>
+                                            <th>Bits</th>
+                                            <th>Weights</th>
+                                            <th>Total</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="allQuantsTable"></tbody>
+                                </table>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: WHAT FITS MY BUDGET? -->
+            <div id="viewRecommend" class="card hidden">
+                <div class="filter-bar">
+                    <div>
+                        <h2 class="section-title" style="margin: 0 0 4px 0">
+                            Compatible Model Combinations
+                        </h2>
+                        <span
+                            style="font-size: 0.85rem; color: var(--text-muted)"
+                            id="recSummaryText"
+                        >
+                            MoE models use allocated VRAM + System RAM; Dense
+                            models fit strictly within allocated VRAM.
+                        </span>
+                    </div>
+                    <div class="filter-pills">
+                        <button
+                            type="button"
+                            class="pill-btn active"
+                            data-filter="all"
+                        >
+                            All
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-filter="moe"
+                        >
+                            MoE (VRAM + RAM)
+                        </button>
+                        <button
+                            type="button"
+                            class="pill-btn"
+                            data-filter="dense"
+                        >
+                            Dense (VRAM Only)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Model Profile</th>
+                                <th>Type</th>
+                                <th>Best Quant</th>
+                                <th>Model Size</th>
+                                <th>KV + Runtime</th>
+                                <th>Total Mem</th>
+                                <th>Placement</th>
+                                <th>Est. Speed</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="recommendTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <script src="app.js"></script>
+    </body>
+</html>

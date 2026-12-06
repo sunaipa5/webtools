@@ -63,6 +63,7 @@ web-tool {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    height: 60px;
 }
 
 .service:hover {
