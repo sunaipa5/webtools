@@ -1,4 +1,4 @@
-const CACHE_NAME = "v1";
+const CACHE_NAME = "v1.2.0";
 const ASSETS = [
   "/",
   "/index.html",
@@ -17,6 +17,19 @@ const ASSETS = [
   "/sleep-calculator/index.html",
   "/svg-opt/",
   "/svg-opt/index.html",
+  "/table-creator/",
+  "/table-creator/index.html",
+  "/image-to-pdf/",
+  "/image-to-pdf/index.html",
+  "/image-to-pdf/jspdf.umd.min.js",
+  "/pdf-tool/",
+  "/pdf-tool/index.html",
+  "/pdf-tool/app.js",
+  "/pdf-tool/pdf-lib.min.js",
+  "/llm-fit/",
+  "/llm-fit/index.html",
+  "/llm-fit/app.js",
+  "/llm-fit/index.css",
 ];
 
 self.addEventListener("install", (event) => {
